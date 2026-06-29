@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="BetawiScript - Kompiler Mini dengan sintaks Bahasa Betawi. Proyek mata kuliah Teknik Kompilasi.">
+  <title>BetawiScript IDE — Kompiler Mini Bahasa Betawi</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ====== HEADER ====== -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">🏮</div>
+      <div class="logo-text">
+        <h1>BetawiScript</h1>
+        <span>Kompiler Mini — Bahasa Betawi</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-success" id="btn-compile" onclick="handleCompile()">
+        ▶ Compile & Run
+      </button>
+      <button class="btn btn-secondary" id="btn-clear" onclick="handleClear()">
+        🗑 Clear
+      </button>
+    </div>
+  </header>
+
+  <!-- ====== MAIN CONTAINER ====== -->
+  <div class="main-container">
+
+    <!-- ====== SIDEBAR: Contoh Program ====== -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h3>📂 Contoh Program</h3>
+        <button class="btn-add-example" onclick="openAddExampleModal()" title="Tambah contoh program dewek">＋</button>
+      </div>
+      <div class="example-list" id="example-list">
+        <!-- Diisi oleh JavaScript -->
+      </div>
+    </aside>
+
+    <!-- ====== WORKSPACE ====== -->
+    <main class="workspace">
+
+      <!-- Pipeline Visualization -->
+      <div class="pipeline-bar" id="pipeline-bar">
+        <div class="pipeline-stage" data-stage="lexer">1. Lexer</div>
+        <span class="pipeline-arrow">→</span>
+        <div class="pipeline-stage" data-stage="parser">2. Parser</div>
+        <span class="pipeline-arrow">→</span>
+        <div class="pipeline-stage" data-stage="ast">3. AST</div>
+        <span class="pipeline-arrow">→</span>
+        <div class="pipeline-stage" data-stage="semantic">4. Semantic</div>
+        <span class="pipeline-arrow">→</span>
+        <div class="pipeline-stage" data-stage="optimizer">5. Optimizer</div>
+        <span class="pipeline-arrow">→</span>
+        <div class="pipeline-stage" data-stage="codegen">6. CodeGen</div>
+        <span class="pipeline-arrow">→</span>
+        <div class="pipeline-stage" data-stage="execution">7. Execute</div>
+      </div>
+
+      <!-- Editor & Output Panels -->
+      <div class="workspace-panels">
+
+        <!-- Editor Panel -->
+        <div class="editor-panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span class="dot"></span>
+              Editor BetawiScript
+            </div>
+            <span style="font-size: 0.72rem; color: var(--text-muted);" id="char-count">0 karakter</span>
+          </div>
+          <div class="editor-wrapper">
+            <div class="line-numbers" id="line-numbers"></div>
+            <textarea class="code-editor" id="code-editor" placeholder="// Tulis kode BetawiScript di sini...&#10;// Contoh:&#10;bikin nama = &quot;Bang Jago&quot;;&#10;omong(&quot;Halo, &quot; + nama);" spellcheck="false"></textarea>
+          </div>
+        </div>
+
+        <!-- Output Panel -->
+        <div class="output-panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span class="dot"></span>
+              Output Kompilasi
+            </div>
+          </div>
+
+          <!-- Tab Navigation -->
+          <nav class="tab-nav" id="tab-nav">
+            <button class="tab-btn active" data-tab="tokens" onclick="switchTab('tokens')">
+              🔤 Tokens
+            </button>
+            <button class="tab-btn" data-tab="parse-tree" onclick="switchTab('parse-tree')">
+              🌳 Parse Tree
+            </button>
+            <button class="tab-btn" data-tab="ast" onclick="switchTab('ast')">
+              🌲 AST
+            </button>
+            <button class="tab-btn" data-tab="semantic" onclick="switchTab('semantic')">
+              🔍 Semantic
+            </button>
+            <button class="tab-btn" data-tab="optimizer" onclick="switchTab('optimizer')">
+              🚀 Optimizer
+            </button>
+            <button class="tab-btn" data-tab="codegen" onclick="switchTab('codegen')">
+              📜 Code Gen
+            </button>
+            <button class="tab-btn" data-tab="execution" onclick="switchTab('execution')">
+              ⚡ Eksekusi
+            </button>
+          </nav>
+
+          <!-- Tab Content -->
+          <div class="tab-content" id="tab-content">
+
+            <!-- Tab 1: Tokens -->
+            <div class="tab-pane active" id="tab-tokens">
+              <div class="empty-state" id="tokens-empty">
+                <div class="empty-icon">🔤</div>
+                <p>Tekan <strong>Compile & Run</strong> untuk melihat<br>hasil tokenisasi (lexer).</p>
+              </div>
+              <div id="tokens-result" style="display:none;"></div>
+            </div>
+
+            <!-- Tab 2: Parse Tree -->
+            <div class="tab-pane" id="tab-parse-tree">
+              <div class="empty-state" id="parse-tree-empty">
+                <div class="empty-icon">🌳</div>
+                <p>Parse Tree akan ditampilkan<br>setelah kompilasi.</p>
+              </div>
+              <div id="parse-tree-result" style="display:none;"></div>
+            </div>
+
+            <!-- Tab 3: AST -->
+            <div class="tab-pane" id="tab-ast">
+              <div class="empty-state" id="ast-empty">
+                <div class="empty-icon">🌲</div>
+                <p>Abstract Syntax Tree akan ditampilkan<br>setelah kompilasi.</p>
+              </div>
+              <div id="ast-result" style="display:none;"></div>
+            </div>
+
+            <!-- Tab 4: Semantic Analysis -->
+            <div class="tab-pane" id="tab-semantic">
+              <div class="empty-state" id="semantic-empty">
+                <div class="empty-icon">🔍</div>
+                <p>Hasil analisis semantik akan ditampilkan<br>setelah kompilasi.</p>
+              </div>
+              <div id="semantic-result" style="display:none;"></div>
+            </div>
+
+            <!-- Tab 5: Optimizer -->
+            <div class="tab-pane" id="tab-optimizer">
+              <div class="empty-state" id="optimizer-empty">
+                <div class="empty-icon">🚀</div>
+                <p>Log optimasi akan ditampilkan<br>setelah kompilasi.</p>
+              </div>
+              <div id="optimizer-result" style="display:none;"></div>
+            </div>
+
+            <!-- Tab 6: Code Generator -->
+            <div class="tab-pane" id="tab-codegen">
+              <div class="empty-state" id="codegen-empty">
+                <div class="empty-icon">📜</div>
+                <p>Kode JavaScript yang dihasilkan<br>akan ditampilkan setelah kompilasi.</p>
+              </div>
+              <div id="codegen-result" style="display:none;"></div>
+            </div>
+
+            <!-- Tab 7: Execution -->
+            <div class="tab-pane" id="tab-execution">
+              <div class="empty-state" id="execution-empty">
+                <div class="empty-icon">⚡</div>
+                <p>Hasil eksekusi program<br>akan ditampilkan setelah kompilasi.</p>
+              </div>
+              <div id="execution-result" style="display:none;"></div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Status Bar -->
+      <div class="status-bar">
+        <div class="status-left">
+          <div class="status-indicator">
+            <div class="status-dot ready" id="status-dot"></div>
+            <span id="status-text">Siap</span>
+          </div>
+          <span id="status-errors"></span>
+        </div>
+        <div class="status-right">
+          <span id="status-time"></span>
+          <span>BetawiScript v1.0</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ====== MODAL: Tambah Contoh Program ====== -->
+  <div class="modal-overlay" id="add-example-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>📂 Tambah Contoh Program Baru</h3>
+        <button class="modal-close" onclick="closeAddExampleModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="modal-example-name">Nama Program</label>
+          <input type="text" class="form-input" id="modal-example-name" placeholder="Contoh: 🔢 Faktorial Rekursif">
+        </div>
+        <div class="form-group">
+          <label for="modal-example-desc">Deskripsi Singkat</label>
+          <input type="text" class="form-input" id="modal-example-desc" placeholder="Contoh: Menghitung faktorial dengan rekursi">
+        </div>
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label for="modal-example-code">Kode BetawiScript</label>
+            <button class="btn-inline-link" onclick="useCurrentEditorCode()">Gunakan kode di editor</button>
+          </div>
+          <textarea class="form-textarea" id="modal-example-code" placeholder="// Tulis kode BetawiScript di sini..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeAddExampleModal()">Batal</button>
+        <button class="btn btn-primary" onclick="saveCustomExample()">Simpan Program</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== SCRIPTS ====== -->
+  <script src="src/lexer.js"></script>
+  <script src="src/parser.js"></script>
+  <script src="src/ast.js"></script>
+  <script src="src/semantic.js"></script>
+  <script src="src/optimizer.js"></script>
+  <script src="src/codegen.js"></script>
+  <script src="src/compiler.js"></script>
+
+  <script>
+    // ============================================================
+    // BetawiScript IDE - Main Application Logic
+    // ============================================================
+
+    const editor = document.getElementById('code-editor');
+    const lineNumbers = document.getElementById('line-numbers');
+    const compiler = new BetawiCompiler();
+
+    // ---- Initialize ----
+    function init() {
+      populateExamples();
+      updateLineNumbers();
+      // Load first example
+      loadExample('hello');
+
+      editor.addEventListener('input', () => {
+        updateLineNumbers();
+        updateCharCount();
+      });
+      editor.addEventListener('scroll', syncScroll);
+      editor.addEventListener('keydown', handleTab);
+    }
+
+    // ---- Line Numbers ----
+    function updateLineNumbers() {
+      const lines = editor.value.split('\n');
+      lineNumbers.innerHTML = lines
+        .map((_, i) => `<span>${i + 1}</span>`)
+        .join('');
+    }
+
+    function syncScroll() {
+      lineNumbers.scrollTop = editor.scrollTop;
+    }
+
+    function updateCharCount() {
+      const count = editor.value.length;
+      document.getElementById('char-count').textContent = `${count} karakter`;
+    }
+
+    // ---- Tab Key Support ----
+    function handleTab(e) {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        editor.value = editor.value.substring(0, start) + '  ' + editor.value.substring(end);
+        editor.selectionStart = editor.selectionEnd = start + 2;
+        updateLineNumbers();
+      }
+    }
+
+    // ---- Example Programs ----
+    function getCustomPrograms() {
+      try {
+        const stored = localStorage.getItem('custom_betawiscript_examples');
+        return stored ? JSON.parse(stored) : {};
+      } catch (e) {
+        console.error('Gagal mengambil program custom dari localStorage:', e);
+        return {};
+      }
+    }
+
+    function saveCustomPrograms(programs) {
+      try {
+        localStorage.setItem('custom_betawiscript_examples', JSON.stringify(programs));
+      } catch (e) {
+        console.error('Gagal menyimpan program custom ke localStorage:', e);
+      }
+    }
+
+    function populateExamples() {
+      const list = document.getElementById('example-list');
+      list.innerHTML = '';
+      
+      // Render built-in examples
+      for (const [key, program] of Object.entries(EXAMPLE_PROGRAMS)) {
+        const item = document.createElement('div');
+        item.className = 'example-item';
+        item.setAttribute('data-key', key);
+        item.innerHTML = `
+          <div class="example-name">${program.name}</div>
+          <div class="example-desc">${program.description}</div>
+        `;
+        item.addEventListener('click', (e) => {
+          if (e.target.closest('.example-delete-btn')) return;
+          loadExample(key);
+        });
+        list.appendChild(item);
+      }
+
+      // Render custom examples
+      const customs = getCustomPrograms();
+      const customsEntries = Object.entries(customs);
+      
+      if (customsEntries.length > 0) {
+        const separator = document.createElement('div');
+        separator.style.padding = '10px 14px 6px 14px';
+        separator.style.fontSize = '0.7rem';
+        separator.style.color = 'var(--text-muted)';
+        separator.style.textTransform = 'uppercase';
+        separator.style.letterSpacing = '1px';
+        separator.style.borderTop = '1px solid var(--border-color)';
+        separator.style.marginTop = '12px';
+        separator.style.fontWeight = '700';
+        separator.textContent = '👤 Program Dewek';
+        list.appendChild(separator);
+
+        for (const [key, program] of customsEntries) {
+          const item = document.createElement('div');
+          item.className = 'example-item';
+          item.setAttribute('data-key', key);
+          item.innerHTML = `
+            <div class="example-name">${program.name} <span class="example-badge">dewek</span></div>
+            <div class="example-desc">${program.description}</div>
+            <button class="example-delete-btn" title="Hapus program ini">&times;</button>
+          `;
+          item.addEventListener('click', (e) => {
+            if (e.target.closest('.example-delete-btn')) {
+              deleteCustomExample(key);
+              return;
+            }
+            loadExample(key);
+          });
+          list.appendChild(item);
+        }
+      }
+    }
+
+    function loadExample(key) {
+      const customs = getCustomPrograms();
+      const program = EXAMPLE_PROGRAMS[key] || customs[key];
+      if (!program) return;
+
+      editor.value = program.code;
+      updateLineNumbers();
+      updateCharCount();
+
+      // Update active state
+      document.querySelectorAll('.example-item').forEach(item => {
+        item.classList.toggle('active', item.getAttribute('data-key') === key);
+      });
+    }
+
+    // ---- Modal & Custom Example Logic ----
+    function openAddExampleModal() {
+      const modal = document.getElementById('add-example-modal');
+      modal.classList.add('active');
+      document.getElementById('modal-example-name').value = '';
+      document.getElementById('modal-example-desc').value = '';
+      document.getElementById('modal-example-code').value = '';
+    }
+
+    function closeAddExampleModal() {
+      const modal = document.getElementById('add-example-modal');
+      modal.classList.remove('active');
+    }
+
+    function useCurrentEditorCode() {
+      const code = editor.value;
+      document.getElementById('modal-example-code').value = code;
+    }
+
+    function saveCustomExample() {
+      const name = document.getElementById('modal-example-name').value.trim();
+      const description = document.getElementById('modal-example-desc').value.trim();
+      const code = document.getElementById('modal-example-code').value.trim();
+
+      if (!name || !code) {
+        alert('Nama program sama kode BetawiScript nya kudu diisi, Bang!');
+        return;
+      }
+
+      const customs = getCustomPrograms();
+      const key = 'custom_' + Date.now();
+      customs[key] = { name, description, code };
+      
+      saveCustomPrograms(customs);
+      populateExamples();
+      closeAddExampleModal();
+      
+      loadExample(key);
+    }
+
+    function deleteCustomExample(key) {
+      if (confirm('Beneran mau ngehapus contoh program ini, Bang?')) {
+        const customs = getCustomPrograms();
+        delete customs[key];
+        saveCustomPrograms(customs);
+        populateExamples();
+
+        // If active loaded was deleted, reload 'hello'
+        const activeItem = document.querySelector(`.example-item[data-key="${key}"]`);
+        if (activeItem && activeItem.classList.contains('active')) {
+          loadExample('hello');
+        }
+      }
+    }
+
+    // ---- Tab Switching ----
+    function switchTab(tabId) {
+      // Update tab buttons
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
+      });
+      // Update tab panes
+      document.querySelectorAll('.tab-pane').forEach(pane => {
+        pane.classList.toggle('active', pane.id === `tab-${tabId}`);
+      });
+    }
+
+    // ---- Pipeline Animation ----
+    function updatePipeline(stage, status) {
+      const stageEl = document.querySelector(`.pipeline-stage[data-stage="${stage}"]`);
+      if (stageEl) {
+        stageEl.classList.remove('active', 'done', 'error-stage');
+        stageEl.classList.add(status);
+      }
+    }
+
+    function resetPipeline() {
+      document.querySelectorAll('.pipeline-stage').forEach(el => {
+        el.classList.remove('active', 'done', 'error-stage');
+      });
+    }
+
+    // ---- COMPILE & RUN ----
+    function handleCompile() {
+      const source = editor.value.trim();
+      if (!source) {
+        alert('Tulis dulu kode BetawiScript nya, Bang!');
+        return;
+      }
+
+      // Update UI state
+      setStatus('compiling', 'Lagi ngompile...');
+      resetPipeline();
+
+      const startTime = performance.now();
+
+      // Run compiler with pipeline animation
+      setTimeout(() => {
+        try {
+          const result = compiler.compileAndRun(source);
+          const elapsed = (performance.now() - startTime).toFixed(1);
+
+          // Render results
+          renderTokens(result.stages.lexer);
+          updatePipeline('lexer', result.stages.lexer.errors.length > 0 ? 'error-stage' : 'done');
+
+          renderParseTree(result.stages.parser);
+          updatePipeline('parser', result.stages.parser.errors.length > 0 ? 'error-stage' : 'done');
+
+          renderAST(result.stages.ast);
+          updatePipeline('ast', 'done');
+
+          renderSemantic(result.stages.semantic);
+          updatePipeline('semantic', result.stages.semantic.errors.length > 0 ? 'error-stage' : 'done');
+
+          renderOptimizer(result.stages.optimizer);
+          updatePipeline('optimizer', 'done');
+
+          renderCodeGen(result.stages.codegen);
+          updatePipeline('codegen', 'done');
+
+          if (result.stages.execution) {
+            renderExecution(result.stages.execution);
+            updatePipeline('execution', result.stages.execution.success ? 'done' : 'error-stage');
+          }
+
+          // Update status
+          const totalErrors = result.errors.length;
+          const totalWarnings = result.warnings.length;
+          if (totalErrors > 0) {
+            setStatus('error', `Kompilasi selesai dengan ${totalErrors} error`);
+          } else {
+            setStatus('ready', 'Kompilasi berhasil!');
+          }
+
+          document.getElementById('status-errors').textContent =
+            `${totalErrors} error, ${totalWarnings} warning`;
+          document.getElementById('status-time').textContent = `${elapsed}ms`;
+
+          // Update tab badges
+          updateTabBadge('tokens', result.stages.lexer.tokenCount, 'info');
+          if (result.stages.semantic.errors.length > 0) {
+            updateTabBadge('semantic', result.stages.semantic.errors.length, 'error');
+          }
+          if (result.stages.optimizer.optimizationCount > 0) {
+            updateTabBadge('optimizer', result.stages.optimizer.optimizationCount, 'success');
+          }
+
+        } catch (error) {
+          setStatus('error', `Error: ${error.message}`);
+          console.error(error);
+        }
+      }, 100);
+    }
+
+    function handleClear() {
+      editor.value = '';
+      updateLineNumbers();
+      updateCharCount();
+      resetPipeline();
+      setStatus('ready', 'Siap');
+
+      // Reset all tabs
+      ['tokens', 'parse-tree', 'ast', 'semantic', 'optimizer', 'codegen', 'execution'].forEach(tab => {
+        const empty = document.getElementById(`${tab}-empty`);
+        const result = document.getElementById(`${tab}-result`);
+        if (empty) empty.style.display = 'flex';
+        if (result) { result.style.display = 'none'; result.innerHTML = ''; }
+      });
+
+      // Clear tab badges
+      document.querySelectorAll('.tab-badge').forEach(b => b.remove());
+
+      document.getElementById('status-errors').textContent = '';
+      document.getElementById('status-time').textContent = '';
+    }
+
+    // ---- Status ----
+    function setStatus(type, text) {
+      const dot = document.getElementById('status-dot');
+      const textEl = document.getElementById('status-text');
+      dot.className = `status-dot ${type}`;
+      textEl.textContent = text;
+    }
+
+    function updateTabBadge(tabId, count, type) {
+      const tabBtn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+      if (!tabBtn) return;
+      // Remove existing badge
+      const existing = tabBtn.querySelector('.tab-badge');
+      if (existing) existing.remove();
+      // Add new badge
+      const badge = document.createElement('span');
+      badge.className = `tab-badge ${type}`;
+      badge.textContent = count;
+      tabBtn.appendChild(badge);
+    }
+
+    // ---- RENDER: Tokens ----
+    function renderTokens(lexerResult) {
+      const empty = document.getElementById('tokens-empty');
+      const container = document.getElementById('tokens-result');
+      empty.style.display = 'none';
+      container.style.display = 'block';
+
+      // Token summary cards
+      const summary = lexerResult.summary;
+      let html = '<div class="token-summary">';
+      html += `<div class="summary-card"><div class="card-count">${lexerResult.tokenCount}</div><div class="card-label">Total Token</div></div>`;
+      for (const [type, count] of Object.entries(summary)) {
+        html += `<div class="summary-card"><div class="card-count">${count}</div><div class="card-label">${type}</div></div>`;
+      }
+      html += '</div>';
+
+      // Errors
+      if (lexerResult.errors.length > 0) {
+        html += '<div class="semantic-section">';
+        lexerResult.errors.forEach(err => {
+          html += `<div class="message-item error"><span class="message-icon">❌</span>${escapeHtml(err.message)}</div>`;
+        });
+        html += '</div>';
+      }
+
+      // Token table
+      html += `<table class="token-table">
+        <thead><tr>
+          <th>#</th><th>Tipe Token</th><th>Nilai</th><th>Baris</th><th>Kolom</th>
+        </tr></thead><tbody>`;
+
+      lexerResult.tokens.forEach((token, i) => {
+        if (token.type === 'EOF') return;
+        const val = token.value === null ? 'null' : token.value;
+        html += `<tr>
+          <td>${i + 1}</td>
+          <td><span class="token-type ${token.type}">${token.type}</span></td>
+          <td>${escapeHtml(String(val))}</td>
+          <td>${token.line}</td>
+          <td>${token.column}</td>
+        </tr>`;
+      });
+
+      html += '</tbody></table>';
+      container.innerHTML = html;
+    }
+
+    // ---- RENDER: Parse Tree ----
+    function renderParseTree(parserResult) {
+      const empty = document.getElementById('parse-tree-empty');
+      const container = document.getElementById('parse-tree-result');
+      empty.style.display = 'none';
+      container.style.display = 'block';
+
+      let html = '<div class="section-title"><span class="icon">🌳</span> Parse Tree (Concrete Syntax Tree)</div>';
+
+      if (parserResult.errors.length > 0) {
+        html += '<div class="semantic-section">';
+        parserResult.errors.forEach(err => {
+          html += `<div class="message-item error"><span class="message-icon">❌</span>${escapeHtml(err.message)}</div>`;
+        });
+        html += '</div>';
+      }
+
+      html += '<div class="tree-container">';
+      html += renderTreeNode(parserResult.parseTree, 0);
+      html += '</div>';
+
+      container.innerHTML = html;
+    }
+
+    function renderTreeNode(node, depth) {
+      if (!node) return '';
+      const indent = depth * 20;
+
+      if (node.type === 'Token') {
+        return `<div class="tree-node" style="margin-left:${indent}px">
+          <span class="tree-node-label">
+            <span class="node-type">${node.tokenType}</span>
+            <span class="node-value">"${escapeHtml(String(node.value || ''))}"</span>
+            <span class="node-prop">L${node.line}:${node.column}</span>
+          </span>
+        </div>`;
+      }
+
+      let html = `<div class="tree-node" style="margin-left:${indent}px">
+        <span class="tree-node-label" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span class="tree-toggle">▼</span>
+          <span class="node-type">${node.type}</span>`;
+
+      // Add metadata
+      if (node.varName) html += `<span class="node-prop">name="${node.varName}"</span>`;
+      if (node.operator) html += `<span class="node-prop">op="${node.operator}"</span>`;
+      if (node.name) html += `<span class="node-prop">name="${node.name}"</span>`;
+      if (node.value !== undefined && node.type !== 'Token') {
+        html += `<span class="node-value">${escapeHtml(String(node.value))}</span>`;
+      }
+      if (node.params) html += `<span class="node-prop">params=[${node.params.join(',')}]</span>`;
+
+      html += '</span>';
+
+      // Children
+      if (node.children) {
+        html += '<div class="tree-children">';
+        for (const child of node.children) {
+          html += renderTreeNode(child, depth + 1);
+        }
+        html += '</div>';
+      }
+
+      // Args (for FunctionCall)
+      if (node.args) {
+        for (const arg of node.args) {
+          html += renderTreeNode(arg, depth + 1);
+        }
+      }
+
+      html += '</div>';
+      return html;
+    }
+
+    // ---- RENDER: AST ----
+    function renderAST(astResult) {
+      const empty = document.getElementById('ast-empty');
+      const container = document.getElementById('ast-result');
+      empty.style.display = 'none';
+      container.style.display = 'block';
+
+      let html = '<div class="section-title"><span class="icon">🌲</span> Abstract Syntax Tree</div>';
+      html += '<div class="tree-container">';
+      html += renderASTNode(astResult.ast, 0);
+      html += '</div>';
+
+      html += '<div class="section-divider"></div>';
+      html += '<div class="section-title"><span class="icon">📋</span> AST (JSON)</div>';
+      html += `<div class="json-viewer">${escapeHtml(JSON.stringify(astResult.ast, null, 2))}</div>`;
+
+      container.innerHTML = html;
+    }
+
+    function renderASTNode(node, depth) {
+      if (!node) return '';
+      const indent = depth * 20;
+
+      let html = `<div class="tree-node" style="margin-left:${indent}px">
+        <span class="tree-node-label" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span class="tree-toggle">▼</span>
+          <span class="node-type">${node.type}</span>`;
+
+      // Properties
+      if (node.name) html += `<span class="node-prop">name="${node.name}"</span>`;
+      if (node.operator) html += `<span class="node-prop">op="${node.operator}"</span>`;
+      if (node.value !== undefined && !['object'].includes(typeof node.value)) {
+        html += `<span class="node-value">${escapeHtml(String(node.value))}</span>`;
+      }
+      if (node.isConst) html += `<span class="node-prop">const</span>`;
+      if (node.params) html += `<span class="node-prop">params=[${node.params.join(',')}]</span>`;
+
+      html += '</span>';
+
+      // Recurse into child properties
+      const childProps = ['body', 'value', 'expression', 'left', 'right', 'operand',
+        'condition', 'consequent', 'alternate', 'init', 'update',
+        'callee', 'arguments', 'elements', 'object', 'index', 'argument'];
+
+      for (const prop of childProps) {
+        if (node[prop]) {
+          if (Array.isArray(node[prop])) {
+            for (const child of node[prop]) {
+              if (child && typeof child === 'object' && child.type) {
+                html += renderASTNode(child, depth + 1);
+              }
+            }
+          } else if (typeof node[prop] === 'object' && node[prop].type) {
+            html += `<div style="margin-left:${(depth+1)*20}px;color:var(--text-muted);font-size:0.75rem;font-family:'JetBrains Mono',monospace;">.${prop}</div>`;
+            html += renderASTNode(node[prop], depth + 1);
+          }
+        }
+      }
+
+      html += '</div>';
+      return html;
+    }
+
+    // ---- RENDER: Semantic Analysis ----
+    function renderSemantic(semanticResult) {
+      const empty = document.getElementById('semantic-empty');
+      const container = document.getElementById('semantic-result');
+      empty.style.display = 'none';
+      container.style.display = 'block';
+
+      let html = '';
+
+      // Errors
+      if (semanticResult.errors.length > 0) {
+        html += '<div class="semantic-section"><div class="section-title"><span class="icon">❌</span> Error Semantik</div>';
+        semanticResult.errors.forEach(err => {
+          html += `<div class="message-item error"><span class="message-icon">❌</span>${escapeHtml(err.message)}</div>`;
+        });
+        html += '</div>';
+      }
+
+      // Warnings
+      if (semanticResult.warnings.length > 0) {
+        html += '<div class="semantic-section"><div class="section-title"><span class="icon">⚠️</span> Warning</div>';
+        semanticResult.warnings.forEach(w => {
+          html += `<div class="message-item warning"><span class="message-icon">⚠️</span>${escapeHtml(w.message)}</div>`;
+        });
+        html += '</div>';
+      }
+
+      // No errors/warnings
+      if (semanticResult.errors.length === 0 && semanticResult.warnings.length === 0) {
+        html += `<div class="message-item success"><span class="message-icon">✅</span>Analisis semantik beres, kagak ada masalah!</div>`;
+      }
+
+      // Symbol Table
+      html += '<div class="section-divider"></div>';
+      html += '<div class="section-title"><span class="icon">📊</span> Symbol Table</div>';
+      html += renderSymbolTable(semanticResult.symbolTable);
+
+      container.innerHTML = html;
+    }
+
+    function renderSymbolTable(scope) {
+      if (!scope || !scope.symbols || scope.symbols.length === 0) {
+        return '<p style="color:var(--text-muted);font-size:0.82rem;">Tidak ada simbol.</p>';
+      }
+
+      let html = `<p style="color:var(--text-muted);font-size:0.78rem;margin-bottom:8px;">Scope: ${scope.scopeType}</p>`;
+      html += `<table class="symbol-table">
+        <thead><tr>
+          <th>Nama</th><th>Tipe</th><th>Konstan</th><th>Fungsi</th><th>Params</th><th>Dipakai</th>
+        </tr></thead><tbody>`;
+
+      scope.symbols.forEach(sym => {
+        html += `<tr>
+          <td>${sym.name}</td>
+          <td>${sym.type}</td>
+          <td>${sym.isConst ? '✅' : '—'}</td>
+          <td>${sym.isFunction ? '✅' : '—'}</td>
+          <td>${sym.isFunction ? sym.paramCount : '—'}</td>
+          <td>${sym.used ? '✅' : '❌'}</td>
+        </tr>`;
+      });
+
+      html += '</tbody></table>';
+      return html;
+    }
+
+    // ---- RENDER: Optimizer ----
+    function renderOptimizer(optimizerResult) {
+      const empty = document.getElementById('optimizer-empty');
+      const container = document.getElementById('optimizer-result');
+      empty.style.display = 'none';
+      container.style.display = 'block';
+
+      let html = '<div class="section-title"><span class="icon">🚀</span> Log Optimasi</div>';
+
+      if (optimizerResult.optimizations.length === 0) {
+        html += `<div class="message-item success"><span class="message-icon">✅</span>Kagak ada optimasi yang bisa dilakukan. Kode udah optimal!</div>`;
+      } else {
+        html += `<p style="color:var(--text-secondary);font-size:0.82rem;margin-bottom:12px;">Total ${optimizerResult.optimizationCount} optimasi dilakukan:</p>`;
+
+        optimizerResult.optimizations.forEach((opt, i) => {
+          html += `<div class="opt-item">
+            <div class="opt-type">${opt.type}</div>
+            <div class="opt-desc">${escapeHtml(opt.description)}</div>`;
+
+          if (opt.before || opt.after) {
+            html += `<div class="opt-change">
+              <span class="opt-before">${escapeHtml(opt.before)}</span>
+              <span class="opt-arrow">→</span>
+              <span class="opt-after">${escapeHtml(opt.after)}</span>
+            </div>`;
+          }
+
+          html += '</div>';
+        });
+      }
+
+      // Show optimized AST as JSON
+      html += '<div class="section-divider"></div>';
+      html += '<div class="section-title"><span class="icon">🌲</span> Optimized AST (JSON)</div>';
+      html += `<div class="json-viewer">${escapeHtml(JSON.stringify(optimizerResult.optimizedAST, null, 2))}</div>`;
+
+      container.innerHTML = html;
+    }
+
+    // ---- RENDER: Code Generator ----
+    function renderCodeGen(codegenResult) {
+      const empty = document.getElementById('codegen-empty');
+      const container = document.getElementById('codegen-result');
+      empty.style.display = 'none';
+      container.style.display = 'block';
+
+      let html = '<div class="section-title"><span class="icon">📜</span> Generated JavaScript Code</div>';
+      html += '<div class="code-output-wrapper">';
+      html += `<button class="copy-btn" onclick="copyCode()">📋 Copy</button>`;
+      html += `<pre class="code-output" id="generated-code">${escapeHtml(codegenResult.code)}</pre>`;
+      html += '</div>';
+
+      container.innerHTML = html;
+    }
+
+    function copyCode() {
+      const code = document.getElementById('generated-code').textContent;
+      navigator.clipboard.writeText(code).then(() => {
+        const btn = document.querySelector('.copy-btn');
+        btn.textContent = '✅ Copied!';
+        setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000);
+      });
+    }
+
+    // ---- RENDER: Execution ----
+    function renderExecution(execResult) {
+      const empty = document.getElementById('execution-empty');
+      const container = document.getElementById('execution-result');
+      empty.style.display = 'none';
+      container.style.display = 'block';
+
+      let html = '<div class="section-title"><span class="icon">⚡</span> Hasil Eksekusi</div>';
+
+      if (execResult.success) {
+        html += '<div class="exec-output-wrapper"><div class="exec-output">';
+        html += '<div class="exec-prompt">$ betawiscript run program.btw</div>';
+        if (execResult.output.length === 0) {
+          html += '<div class="exec-line" style="color:var(--text-muted);">(tidak ada output)</div>';
+        } else {
+          execResult.output.forEach(line => {
+            html += `<div class="exec-line">${escapeHtml(line)}</div>`;
+          });
+        }
+        html += '</div></div>';
+        html += `<div class="message-item success" style="margin-top:12px;"><span class="message-icon">✅</span>Program selesai dieksekusi tanpa error</div>`;
+      } else {
+        html += '<div class="exec-output"><div class="exec-output">';
+        execResult.output.forEach(line => {
+          html += `<div class="exec-line">${escapeHtml(line)}</div>`;
+        });
+        html += `<div class="exec-error">Runtime Error: ${escapeHtml(execResult.error || 'Unknown error')}</div>`;
+        html += '</div></div>';
+        html += `<div class="message-item error" style="margin-top:12px;"><span class="message-icon">❌</span>Program error saat dieksekusi: ${escapeHtml(execResult.error || '')}</div>`;
+      }
+
+      container.innerHTML = html;
+    }
+
+    // ---- Utility ----
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // ---- Initialize on load ----
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+
+</body>
+</html>
